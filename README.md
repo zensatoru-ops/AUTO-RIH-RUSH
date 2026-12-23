@@ -1,39 +1,25 @@
-# AutoRig (Rust) — rig humanoid berbasis marker, tanpa Blender
+# AutoRig (Rust)
 
-Alur seperti Auto-Rig Pro "Smart": tandai titik kunci di model → rig + skin weight otomatis → ekspor `.glb`.
-Model boleh pose apa saja (tidak wajib T/A-pose) dan orientasi apa saja; kerangka dibentuk dari marker + bentuk mesh.
+Auto-rig mesh humanoid `.obj` / `.fbx` (biner) → `.glb` ber-skeleton + skin weights, jalan di Android (APK) dan CLI desktop.
 
 ## Struktur
-- `autorig-core/` — pustaka + CLI tanpa dependensi, **ada tes** (`cargo test --release`).
-  OBJ, FBX biner (+inflate sendiri), marker/frame/simetri, ray picking, graf geodesik, skeleton, skinning, GLB.
-- `app/` — UI Android (eframe/egui): viewer 3D orbit, tap untuk menaruh marker, hasil + heatmap bobot per tulang.
-- `.github/workflows/build-apk.yml` — build APK di GitHub Actions (artifact `AutoRig-apk`, arm64).
+- `autorig-core/` — pustaka + CLI, **tanpa dependensi** (parser OBJ, parser FBX biner + inflate sendiri, deteksi landmark, skeleton 52 tulang, skinning, ekspor GLB). Ada tes.
+- `app/` — UI Android (eframe/egui), memakai core.
+- `.github/workflows/build-apk.yml` — build APK di GitHub Actions (artifact `AutoRig-apk`).
 
-## Marker (mirip Smart)
-Wajib: `root` (pusat pinggul), `neck` (pangkal leher), `chin` (dagu), `shoulder`, `hand` (pergelangan), `foot` (pergelangan kaki).
-Opsional: `elbow`, `knee` (untuk anggota badan sangat tertekuk). Wajah: `eye`, `brow`, `nose`, `mouth`, `lip_top`, `lip_bottom`, `ear`.
-Marker berpasangan cukup di satu sisi (sisi lain dicerminkan; boleh ditempatkan keduanya). Marker sendi (root, neck, shoulder, hand, foot…)
-ditaruh dengan ray menembus badan lalu diambil titik tengahnya, jadi tap dari depan sudah berada di tengah penampang.
-Marker bisa disimpan/dimuat (`<model>.markers`) dan dipakai CLI.
-
-## Keluaran
-Skeleton ±50 tulang tubuh+jari (nama gaya Unity Humanoid), +tulang wajah bila ada marker wajah, +bone bantu IK gaya Unreal
-(`ik_foot_root/l/r`, `ik_hand_root/gun/l/r`, tanpa bobot). Skin weight top-4 per vertex. GLB: Y-up, menghadap +Z, kaki di y=0.
-
-## CLI
+## Pakai CLI (desktop / Termux)
     cd autorig-core
-    cargo run --release -- model.fbx hasil.glb --save-markers model.markers      # tebak marker (T/A-pose)
-    cargo run --release -- model.fbx hasil.glb --markers model.markers           # pakai marker hasil koreksi di app
+    cargo run --release -- model.fbx hasil.glb [--no-fingers] [--spine 3] [--up y|z] [--facing +z|-z] [--iters 8]
 
 ## Build APK
-Push ke GitHub → Actions → "Build APK" → unduh artifact. Beri izin File/Penyimpanan ke app di Setelan.
+Push repo ke GitHub → tab Actions → "Build APK" → unduh artifact. Target: arm64 (aarch64).
+Izin penyimpanan: Setelan > Aplikasi > AutoRig > Izin > beri akses File/Penyimpanan (Android 11+: "Akses semua file").
 
-## Cara kerja skinning (ringkas)
-Jarak efektif per bone = Euclid bila bone "terlihat" dari vertex (garis tidak menembus permukaan lain), selain itu jarak geodesik
-di permukaan ×2.2. Dengan begitu lengan yang menempel badan tidak mencuri bobot badan, pose bebas. Lalu smoothing graf mesh.
+## Algoritma (ringkas)
+1. Orientasi otomatis (Y-up, lengan sepanjang X; FBX membaca UpAxis/UnitScale/transform Model).
+2. Slicing mesh per tinggi → leher (lebar minimum), selangkangan (celah tengah), ujung tangan, kaki/arah hadap (bentuk telapak).
+3. Skeleton dari proporsi + re-center ke penampang mesh. Nama tulang gaya Unity Humanoid (Hips, Spine, Chest, UpperChest, Neck, Head, Left/Right…).
+4. Skinning: jarak-ke-segmen berpangkat + aturan anatomi (kiri/kanan, tangan/kaki) + smoothing graf mesh, top-4 bobot.
 
-## Batasan jujur
-- Hanya humanoid dua kaki. Belum: kontrol IK/FK di dalam rig, twist bone, ekspor FBX, FBX ASCII, atlas tekstur/material.
-- Siku/lutut diestimasi dari bentuk mesh (akurasi ±4% tinggi); untuk lengan/kaki sangat tertekuk pasang marker `elbow`/`knee`.
-- Bone wajah dipasang dari proporsi + marker, belum dipoles seperti face rig penuh Auto-Rig Pro.
-- Kode `app/` belum pernah dikompilasi di lingkungan pengembangan (tanpa akses crates.io); kirim log Actions bila ada error.
+## Batasan
+Hanya humanoid dua kaki T/A-pose menghadap ±Z. Tidak ada kontrol IK/FK, face rig, atau retarget seperti Auto-Rig Pro penuh. Keluaran GLB (bisa diimpor Blender/Unity/Unreal/Godot); ekspor FBX belum ada. FBX ASCII belum didukung.

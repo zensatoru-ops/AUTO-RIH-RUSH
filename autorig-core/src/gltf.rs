@@ -67,7 +67,6 @@ pub fn export_glb(mesh: &Mesh, bones: &[Bone], weights: &[VW]) -> Vec<u8> {
         nodes.push(format!("{{\"name\":\"{}\",\"translation\":[{},{},{}]{}}}", esc(&b.name), t[0], t[1], t[2], children));
     }
     nodes.push(format!("{{\"name\":\"Mesh\",\"mesh\":0,\"skin\":0}}"));
-    let roots: String = bones.iter().enumerate().filter(|(_, b)| b.parent.is_none()).map(|(i, _)| i.to_string()).chain(std::iter::once(nb.to_string())).collect::<Vec<_>>().join(",");
     let joints: Vec<String> = (0..nb).map(|i| i.to_string()).collect();
 
     let mut attrs = format!("\"POSITION\":{a_pos},\"NORMAL\":{a_nor}");
@@ -80,7 +79,7 @@ pub fn export_glb(mesh: &Mesh, bones: &[Bone], weights: &[VW]) -> Vec<u8> {
     }).collect();
 
     let json = format!(
-        "{{\"asset\":{{\"version\":\"2.0\",\"generator\":\"autorig-core\"}},\"scene\":0,\"scenes\":[{{\"nodes\":[{roots}]}}],\
+        "{{\"asset\":{{\"version\":\"2.0\",\"generator\":\"autorig-core\"}},\"scene\":0,\"scenes\":[{{\"nodes\":[0,{nb}]}}],\
 \"nodes\":[{}],\"meshes\":[{{\"name\":\"Mesh\",\"primitives\":[{{\"attributes\":{{{attrs}}},\"indices\":{a_idx},\"material\":0}}]}}],\
 \"materials\":[{{\"name\":\"Default\",\"pbrMetallicRoughness\":{{\"baseColorFactor\":[0.8,0.8,0.8,1],\"metallicFactor\":0}}}}],\
 \"skins\":[{{\"name\":\"Armature\",\"inverseBindMatrices\":{a_ibm},\"skeleton\":0,\"joints\":[{}]}}],\
