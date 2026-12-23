@@ -1,75 +1,37 @@
 name: Build APK
-
 on:
   push:
   workflow_dispatch:
-
 jobs:
   apk:
     runs-on: ubuntu-22.04
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK components
-        run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-28" \
-            "build-tools;35.0.0" \
-            "ndk;27.2.12479018"
-
-          yes | sdkmanager --licenses
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
-
-      - name: Rust Cache
-        uses: Swatinem/rust-cache@v2
-
-      - name: Test Core
-        working-directory: autorig-core
-        run: cargo test --release
-
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            autorig-core
+            app
+      - name: Test core
+        run: cd autorig-core && cargo test --release
       - name: Install cargo-apk
         run: cargo install cargo-apk --locked
-
-      - name: Generate Keystore
+      - name: Debug keystore (penanda tangan APK)
         run: |
           mkdir -p ~/.android
-          keytool -genkey -v \
-            -keystore ~/.android/autorig.keystore \
-            -storepass android \
-            -alias key \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=AutoRig,O=AutoRig,C=ID"
-
+          keytool -genkey -v -keystore ~/.android/autorig.keystore -storepass android -alias key -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AutoRig,O=AutoRig,C=ID"
       - name: Build APK
         working-directory: app
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
           CARGO_APK_RELEASE_KEYSTORE: /home/runner/.android/autorig.keystore
           CARGO_APK_RELEASE_KEYSTORE_PASSWORD: android
         run: cargo apk build --release
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: AutoRig-apk
           path: app/target/release/apk/*.apk
-          if-no-files-found: error
