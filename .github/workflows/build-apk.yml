@@ -24,10 +24,14 @@ jobs:
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/autorig.keystore -storepass android -alias key -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AutoRig,O=AutoRig,C=ID"
+      - name: Pasang Android platform 28 (target SDK app)
+        run: |
+          SDKM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-28"
       - name: Build APK
         working-directory: app
         env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
           CARGO_APK_RELEASE_KEYSTORE: /home/runner/.android/autorig.keystore
           CARGO_APK_RELEASE_KEYSTORE_PASSWORD: android
         run: cargo apk build --release
